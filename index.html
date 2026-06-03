@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>斜円筒アレイ可視化</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#080818; overflow:hidden; font-family:'Segoe UI',sans-serif; }
+canvas { display:block; }
+
+#hud {
+  position:absolute; top:16px; left:16px;
+  color:#aab; font-size:13px; line-height:2.0;
+  pointer-events:none; user-select:none;
+}
+#hud strong { color:#88aaff; font-size:16px; }
+
+#panel {
+  position:absolute; top:16px; right:16px;
+  background:rgba(8,8,30,0.88); border:1px solid #334;
+  border-radius:10px; padding:18px; color:#bbc;
+  font-size:13px; width:248px;
+}
+#panel h3 { color:#88aaff; margin-bottom:14px; font-size:14px; letter-spacing:.05em; }
+
+.param { margin-bottom:11px; }
+.param .row { display:flex; justify-content:space-between; margin-bottom:4px; }
+.param .val { color:#fff; font-weight:bold; }
+.param input[type="range"] { width:100%; accent-color:#6688cc; cursor:pointer; }
+
+.sep { border:none; border-top:1px solid #223; margin:12px 0; }
+
+.toggle-row { display:flex; align-items:center; gap:8px; margin-bottom:7px; cursor:pointer; }
+.toggle-row input { accent-color:#6688cc; cursor:pointer; }
+
+.view-btns { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
+.vbtn {
+  flex:1; min-width:55px; background:#1a2244; border:1px solid #446;
+  color:#aac; font-size:11px; padding:5px 3px; border-radius:5px;
+  cursor:pointer; text-align:center; transition:background .15s;
+}
+.vbtn:hover { background:#243366; color:#fff; }
+
+#bottom {
+  position:absolute; bottom:14px; left:50%;
+  transform:translateX(-50%);
+  color:#556; font-size:11px; pointer-events:none;
+}
+
+#infobox {
+  position:absolute; bottom:14px; left:16px;
+  background:rgba(8,8,30,0.82); border:1px solid #334;
+  border-radius:8px; padding:9px 13px;
+  color:#889; font-size:12px; line-height:1.9;
+}
+#infobox em { color:#aac; font-style:normal; }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <strong>斜円筒アレイ</strong><br>
+  奥田和歌 卒業論文（2025）<br>
+  空中像光学系の迷光除去素子
+</div>
+
+<div id="panel">
+  <h3>▸ パラメータ</h3>
+
+  <div class="param">
+    <div class="row"><span>外径 r</span><span class="val" id="rVal">0.20 cm</span></div>
+    <input type="range" id="rSlider" min="0.05" max="0.40" step="0.01" value="0.20">
+  </div>
+  <div class="param">
+    <div class="row"><span>壁厚 t</span><span class="val" id="tWallVal">0.12 cm</span></div>
+    <input type="range" id="tWallSlider" min="0.01" max="0.20" step="0.01" value="0.12">
+  </div>
+  <div class="param">
+    <div class="row"><span>高さ h（板厚）</span><span class="val" id="hVal">0.84 cm</span></div>
+    <input type="range" id="hSlider" min="0.20" max="2.00" step="0.02" value="0.84">
+  </div>
+  <div class="param">
+    <div class="row"><span>見かけの傾き θ</span><span class="val" id="tVal">45°</span></div>
+    <input type="range" id="tSlider" min="0" max="75" step="1" value="45">
+  </div>
+  <div class="param">
+    <div class="row"><span>3D実傾き α</span><span class="val" id="aVal">54.7°</span></div>
+    <div style="height:5px;background:#111130;border-radius:3px;overflow:hidden;margin-top:2px">
+      <div id="aBar" style="height:100%;background:#6688cc;width:60%;transition:width .2s"></div>
+    </div>
+  </div>
+
+  <hr class="sep">
+
+  <div class="param">
+    <div class="row"><span>配列サイズ</span><span class="val" id="cntVal">8 × 8</span></div>
+    <input type="range" id="cntSlider" min="2" max="14" step="1" value="8">
+  </div>
+  <div class="param">
+    <div class="row"><span>充填</span></div>
+    <select id="packMode" style="width:100%;background:#1a2244;color:#aac;border:1px solid #446;padding:4px;border-radius:4px;margin-top:2px">
+      <option value="hex">六方最密充填</option>
+      <option value="rect">矩形格子</option>
+    </select>
+  </div>
+
+  <hr class="sep">
+
+  <div class="toggle-row"><label><input type="checkbox" id="showBase" checked> ベース板（MMAP）</label></div>
+  <div class="toggle-row"><label><input type="checkbox" id="showAxis" checked> 円筒軸ベクトル</label></div>
+  <div class="toggle-row"><label><input type="checkbox" id="showWire"> ワイヤーフレーム</label></div>
+  <div class="toggle-row"><label><input type="checkbox" id="showLight"> 透過光線を表示</label></div>
+  <div class="toggle-row"><label><input type="checkbox" id="showBlocked" checked> 遮断光線（赤）を表示</label></div>
+  <div class="toggle-row"><label><input type="checkbox" id="showVolume"> 体積光を表示</label></div>
+  <div id="volumeOpts" style="display:none;margin-left:18px;margin-top:4px">
+    <div class="param" style="margin-bottom:6px">
+      <div class="row"><span style="font-size:11px">粒子数</span><span class="val" id="pCountVal" style="font-size:11px">600</span></div>
+      <input type="range" id="pCountSlider" min="100" max="2000" step="100" value="600">
+    </div>
+    <div class="param">
+      <div class="row"><span style="font-size:11px">粒子サイズ</span><span class="val" id="pSizeVal" style="font-size:11px">0.030</span></div>
+      <input type="range" id="pSizeSlider" min="0.005" max="0.10" step="0.005" value="0.030">
+    </div>
+  </div>
+
+  <div id="angleBox" style="display:none;margin-top:10px;padding:10px;background:#0d1530;border:1px solid #335;border-radius:6px;font-size:12px;line-height:2;color:#889">
+    <div style="color:#88ccff;font-weight:bold;margin-bottom:4px">透過角度情報（中心円筒）</div>
+    <div>軸の傾き α: <em id="aInfoVal" style="color:#fff"></em></div>
+    <div>軸の仰角: <em id="elevVal" style="color:#fff"></em></div>
+    <div>錐半角 δ: <em id="deltaVal" style="color:#aaffcc"></em></div>
+    <div>透過範囲（垂直から）: <em id="rangeVal" style="color:#aaffcc"></em></div>
+    <div>透過範囲（仰角）: <em id="elevRangeVal" style="color:#aaffcc"></em></div>
+    <div style="margin-top:6px;padding-top:6px;border-top:1px solid #335">
+      <span style="display:inline-block;width:10px;height:2px;background:#44bbff;margin-right:4px"></span>通過光
+      <span style="display:inline-block;width:10px;height:2px;background:#ff4433;margin-left:10px;margin-right:4px"></span>遮断光
+    </div>
+  </div>
+
+  <hr class="sep">
+
+  <div style="margin-bottom:7px;color:#889;font-size:11px">視点スナップ</div>
+  <div class="view-btns">
+    <div class="vbtn" data-v="iso">透視</div>
+    <div class="vbtn" data-v="top">真上</div>
+    <div class="vbtn" data-v="front">正面</div>
+    <div class="vbtn" data-v="side">側面</div>
+    <div class="vbtn" data-v="diag">斜め45°</div>
+    <div class="vbtn" data-v="axis">軸方向</div>
+  </div>
+</div>
+
+<div id="infobox">
+  3D実傾き: α = arctan(√2·tan θ)<br>
+  θ=45° → α≈<em>54.7°</em>、軸方向 ≈ <em>(1,1,1)/√3</em><br>
+  傾き方向: MMAP の y=x 対角（マイクロミラー両層の中間）<br>
+  端面: アレイ面（水平面）で水平カット
+</div>
+
+<div id="bottom">ドラッグ: 回転 ｜ 右ドラッグ/2本指: パン ｜ スクロール: ズーム</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ─── Scene ────────────────────────────────────────────────────────────────────
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080818);
+scene.fog = new THREE.FogExp2(0x080818, 0.035);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.01, 300);
+camera.position.set(5, 6, 8);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.target.set(0, 0.5, 0);
+controls.update();
+
+// ─── Lighting ─────────────────────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0x334466, 2.5));
+const sun = new THREE.DirectionalLight(0xffffff, 3.0);
+sun.position.set(6, 14, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = sun.shadow.camera.bottom = -10;
+sun.shadow.camera.right = sun.shadow.camera.top = 10;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x5577aa, 0.8);
+fill.position.set(-6, 4, -6);
+scene.add(fill);
+
+// ─── Floor grid ───────────────────────────────────────────────────────────────
+const grid = new THREE.GridHelper(20, 40, 0x1a1a40, 0x0d0d28);
+grid.position.y = -0.03;
+scene.add(grid);
+
+// ─── Scene groups ─────────────────────────────────────────────────────────────
+const arrGroup   = new THREE.Group(); scene.add(arrGroup);
+const axGroup    = new THREE.Group(); scene.add(axGroup);
+const lightGroup = new THREE.Group(); scene.add(lightGroup);
+
+// ─── State ────────────────────────────────────────────────────────────────────
+const P = { r: 0.20, t: 0.12, h: 0.84, theta: 45, count: 8, pack: 'hex' };
+
+// Position of the closest grid cylinder to the origin (updated each build)
+let centerPos = [0, 0];
+
+// ─── Geometry: oblique cylinder with HORIZONTAL end caps ──────────────────────
+//
+// Given:
+//   axisDir  — normalised cylinder axis direction (tilted from Y-up)
+//   r        — cylinder radius (perpendicular to axis)
+//   h        — VERTICAL height (distance between the two horizontal cutting planes)
+//
+// The axis base is at the world-space origin of the returned geometry.
+// Place the mesh at (px, 0, pz) to position the bottom cap there.
+//
+// wallT = 0 → solid; wallT > 0 → hollow tube with given wall thickness
+function makeObliqueCylinderGeom(r, h, axisDir, wallT = 0, seg = 40) {
+  const ro = r;                              // outer radius
+  const ri = Math.max(0, ro - wallT);        // inner radius (0 = solid)
+  const hollow = ri > 1e-4;
+
+  const t0 = Math.abs(axisDir.x) < 0.9
+    ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,1,0);
+  const p1 = new THREE.Vector3().crossVectors(axisDir, t0).normalize();
+  const p2 = new THREE.Vector3().crossVectors(axisDir, p1).normalize();
+
+  const L = h / axisDir.y; // actual axis length
+
+  const pos = [], nor = [], uv = [], idx = [];
+
+  // Returns the XZ position on the cylinder surface at radius rad, angle a,
+  // clamped to the horizontal plane at height Y.
+  function wallPt(rad, a, Y) {
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const t  = (Y - rad*ca*p1.y - rad*sa*p2.y) / axisDir.y;
+    return [
+      t*axisDir.x + rad*ca*p1.x + rad*sa*p2.x,
+      Y,
+      t*axisDir.z + rad*ca*p1.z + rad*sa*p2.z
+    ];
+  }
+
+  // ── Outer side wall (normals pointing outward) ─────────────────────────────
+  const outerBot = [], outerTop = [];
+  for (let i = 0; i <= seg; i++) {
+    const a  = (i/seg)*Math.PI*2;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const nx = ca*p1.x+sa*p2.x, ny = ca*p1.y+sa*p2.y, nz = ca*p1.z+sa*p2.z;
+    const b  = wallPt(ro, a, 0), t_ = wallPt(ro, a, h);
+    outerBot.push(b); outerTop.push(t_);
+    pos.push(...b, ...t_);
+    nor.push(nx,ny,nz, nx,ny,nz);
+    uv.push(i/seg,0, i/seg,1);
+  }
+  for (let i = 0; i < seg; i++) {
+    const a=i*2, b=a+1, c=a+2, d=a+3;
+    idx.push(a,c,b, b,c,d);
+  }
+
+  // ── Inner side wall (normals pointing inward, winding reversed) ───────────
+  const innerBot = [], innerTop = [];
+  if (hollow) {
+    const iStart = pos.length/3;
+    for (let i = 0; i <= seg; i++) {
+      const a  = (i/seg)*Math.PI*2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      // inward normal = negated outward
+      const nx = -(ca*p1.x+sa*p2.x), ny = -(ca*p1.y+sa*p2.y), nz = -(ca*p1.z+sa*p2.z);
+      const b  = wallPt(ri, a, 0), t_ = wallPt(ri, a, h);
+      innerBot.push(b); innerTop.push(t_);
+      pos.push(...b, ...t_);
+      nor.push(nx,ny,nz, nx,ny,nz);
+      uv.push(i/seg,0, i/seg,1);
+    }
+    for (let i = 0; i < seg; i++) {
+      const base = iStart+i*2;
+      const a=base, b=a+1, c=a+2, d=a+3;
+      idx.push(a,b,c, b,d,c); // reversed winding
+    }
+  }
+
+  // ── Bottom annular ring (y=0, normal -Y) ──────────────────────────────────
+  {
+    const bStart = pos.length/3;
+    for (let i = 0; i <= seg; i++) {
+      const a  = (i/seg)*Math.PI*2;
+      const ob = wallPt(ro, a, 0);
+      const ib = hollow ? wallPt(ri, a, 0) : [0,0,0]; // centre if solid
+      pos.push(...ob, ...ib);
+      nor.push(0,-1,0, 0,-1,0);
+      uv.push(i/seg,0, i/seg,1);
+    }
+    if (hollow) {
+      for (let i = 0; i < seg; i++) {
+        const base = bStart+i*2;
+        const a=base,b=a+1,c=a+2,d=a+3;
+        idx.push(a,b,c, b,d,c);
+      }
+    } else {
+      // solid: fan from centre (stored separately)
+      const cIdx = pos.length/3;
+      pos.push(0,0,0); nor.push(0,-1,0); uv.push(0.5,0.5);
+      for (let i = 0; i < seg; i++) idx.push(cIdx, bStart+i*2+2, bStart+i*2);
+    }
+  }
+
+  // ── Top annular ring (y=h, normal +Y) ─────────────────────────────────────
+  {
+    const tStart = pos.length/3;
+    for (let i = 0; i <= seg; i++) {
+      const a   = (i/seg)*Math.PI*2;
+      const ot  = wallPt(ro, a, h);
+      const it  = hollow ? wallPt(ri, a, h) : [L*axisDir.x, h, L*axisDir.z];
+      pos.push(...ot, ...it);
+      nor.push(0,1,0, 0,1,0);
+      uv.push(i/seg,0, i/seg,1);
+    }
+    if (hollow) {
+      for (let i = 0; i < seg; i++) {
+        const base = tStart+i*2;
+        const a=base,b=a+1,c=a+2,d=a+3;
+        idx.push(a,c,b, b,c,d); // reversed vs bottom
+      }
+    } else {
+      const cIdx = pos.length/3;
+      pos.push(L*axisDir.x,h,L*axisDir.z); nor.push(0,1,0); uv.push(0.5,0.5);
+      for (let i = 0; i < seg; i++) idx.push(cIdx, tStart+i*2, tStart+i*2+2);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geom.setAttribute('normal',   new THREE.Float32BufferAttribute(nor, 3));
+  geom.setAttribute('uv',       new THREE.Float32BufferAttribute(uv,  2));
+  geom.setIndex(idx);
+  geom.computeBoundingBox();
+  geom.computeBoundingSphere();
+  return geom;
+}
+
+// ─── Compute axis direction from apparent tilt θ ──────────────────────────────
+// θ: apparent tilt when viewed from direction perpendicular to micro-mirror (from x or y axis)
+// The tilt direction in XZ is (1,0,1)/√2 (MMAP diagonal).
+// 3D tilt from Y: α = arctan(√2·tan θ)
+function axisFromTheta(thetaDeg) {
+  const t   = thetaDeg * Math.PI / 180;
+  const a   = Math.atan(Math.sqrt(2) * Math.tan(t));
+  const sinA = Math.sin(a), cosA = Math.cos(a);
+  return new THREE.Vector3(sinA/Math.SQRT2, cosA, sinA/Math.SQRT2).normalize();
+}
+
+function alphaDeg(thetaDeg) {
+  const t = thetaDeg * Math.PI / 180;
+  return THREE.MathUtils.radToDeg(Math.atan(Math.sqrt(2) * Math.tan(t)));
+}
+
+// ─── Light ray visualization ─────────────────────────────────────────────────
+//
+// For a ray from (0,0,0) in direction d (unit, d.y>0), the perpendicular
+// distance to the cylinder axis at height y is:
+//   D(y) = y · sin(φ) / d.y   where φ = angle between d and axisDir
+// Maximum at y=h: D(h) = h·sin(φ)/d.y ≤ ri  →  passing condition.
+//
+// Cone half-angle (for rays near the axis, d.y ≈ axisDir.y):
+//   δ = arcsin(ri · axisDir.y / h)
+//
+function buildLightViz() {
+  while (lightGroup.children.length) lightGroup.remove(lightGroup.children[0]);
+
+  const box = document.getElementById('angleBox');
+  if (!document.getElementById('showLight').checked) { box.style.display='none'; return; }
+  box.style.display = 'block';
+
+  // Snap the whole light group to the center cylinder's XZ position
+  lightGroup.position.set(centerPos[0], 0, centerPos[1]);
+
+  const { r, t, h } = P;
+  const ri      = Math.max(1e-4, r - Math.min(t, r * 0.99));
+  const axisDir = axisFromTheta(P.theta);
+
+  // Cone half-angle: δ = arcsin(ri · axisDir.y / h)
+  const sinDelta  = Math.min(1, ri * axisDir.y / h);
+  const delta     = Math.asin(sinDelta);            // radians
+  const deltaDeg  = THREE.MathUtils.radToDeg(delta);
+  const alpha     = Math.acos(Math.min(1, axisDir.y)); // axis tilt from vertical (rad)
+  const alphaDeg  = THREE.MathUtils.radToDeg(alpha);
+  const elevDeg   = 90 - alphaDeg;                  // elevation angle of axis
+
+  // Vertical angle range of transmitted light
+  const vertMin   = Math.max(0, alphaDeg - deltaDeg);
+  const vertMax   = alphaDeg + deltaDeg;
+  const elevMin   = Math.max(0, 90 - vertMax);
+  const elevMax   = Math.min(90, 90 - vertMin);
+
+  // Update info box
+  document.getElementById('aInfoVal').textContent   = `${alphaDeg.toFixed(2)}°`;
+  document.getElementById('elevVal').textContent     = `${elevDeg.toFixed(2)}°`;
+  document.getElementById('deltaVal').textContent    = `± ${deltaDeg.toFixed(3)}°`;
+  document.getElementById('rangeVal').textContent    = `${vertMin.toFixed(2)}° 〜 ${vertMax.toFixed(2)}°`;
+  document.getElementById('elevRangeVal').textContent = `${elevMin.toFixed(2)}° 〜 ${elevMax.toFixed(2)}°`;
+
+  // Two orthonormal vectors perpendicular to axisDir (for rotating around the cone)
+  const tmpV = Math.abs(axisDir.x) < 0.9 ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,1,0);
+  const cp1  = new THREE.Vector3().crossVectors(axisDir, tmpV).normalize();
+  const cp2  = new THREE.Vector3().crossVectors(axisDir, cp1).normalize();
+
+  // Helper: direction at angle 'ang' from axisDir, azimuth 'phi' around it
+  function coneDir(ang, phi) {
+    const n = new THREE.Vector3(
+      Math.cos(phi)*cp1.x + Math.sin(phi)*cp2.x,
+      Math.cos(phi)*cp1.y + Math.sin(phi)*cp2.y,
+      Math.cos(phi)*cp1.z + Math.sin(phi)*cp2.z
+    );
+    return new THREE.Vector3(
+      Math.cos(ang)*axisDir.x + Math.sin(ang)*n.x,
+      Math.cos(ang)*axisDir.y + Math.sin(ang)*n.y,
+      Math.cos(ang)*axisDir.z + Math.sin(ang)*n.z
+    ).normalize();
+  }
+
+  // Helper: ray endpoints going from y=yStart to y=yEnd in direction d
+  function rayPts(d, yFrom, yTo) {
+    if (d.y < 1e-6) return null;
+    return [
+      new THREE.Vector3(d.x*yFrom/d.y, yFrom, d.z*yFrom/d.y),
+      new THREE.Vector3(d.x*yTo  /d.y, yTo,   d.z*yTo  /d.y),
+    ];
+  }
+
+  function addLine(pts, color, opacity) {
+    if (!pts) return;
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const m = new THREE.LineBasicMaterial({ color, transparent:true, opacity, depthWrite:false });
+    lightGroup.add(new THREE.Line(g, m));
+  }
+
+  const ext = 0.5; // extension below/above the cylinder
+
+  // ── 1. Transparent cone solid (ConeGeometry aligned with axisDir) ───────────
+  const L        = h / axisDir.y;           // actual axis length
+  const rCone    = L * Math.tan(delta);      // base radius of cone
+  const coneGeom = new THREE.ConeGeometry(rCone, L, 48, 1, true);
+  // ConeGeometry: tip at +L/2 along Y, base at −L/2. We want tip at origin,
+  // base toward axisDir end → place center at L/2·axisDir, rotate Y→axisDir.
+  const coneMesh = new THREE.Mesh(coneGeom, new THREE.MeshBasicMaterial({
+    color: 0x33aaff, transparent: true, opacity: 0.08,
+    side: THREE.DoubleSide, depthWrite: false,
+  }));
+  const qCone = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), axisDir);
+  coneMesh.position.copy(axisDir.clone().multiplyScalar(L/2));
+  coneMesh.setRotationFromQuaternion(qCone);
+  lightGroup.add(coneMesh);
+
+  // ── 2. Cone boundary ring at y=h (shows the exit window) ───────────────────
+  const rimPts = [];
+  for (let i = 0; i <= 64; i++) {
+    const d = coneDir(delta, (i/64)*Math.PI*2);
+    if (d.y > 0) rimPts.push(new THREE.Vector3(d.x*h/d.y, h, d.z*h/d.y));
+  }
+  addLine(rimPts, 0x66ddff, 0.7);
+
+  // ── 3. Axis arrow — enters below, exits above the center cylinder ────────────
+  // Lower segment: y = -ext → 0
+  addLine(rayPts(axisDir, -ext, 0), 0xffffff, 0.5);
+  // Arrow through the cylinder: origin→tip above
+  const arrowLen = (h + ext) / axisDir.y * axisDir.clone().length();
+  const arrowOrigin = new THREE.Vector3(
+    axisDir.x * (-ext) / axisDir.y, -ext, axisDir.z * (-ext) / axisDir.y
+  );
+  const axArrow = new THREE.ArrowHelper(
+    axisDir, arrowOrigin, arrowLen + ext * 1.5,
+    0xffffff, 0.28, 0.12
+  );
+  lightGroup.add(axArrow);
+
+  // ── 4. Passing rays — 3 concentric rings inside the cone ────────────────────
+  const ringFracs = [0.33, 0.67, 1.0];
+  const ringCounts = [6, 9, 12];
+  ringFracs.forEach((frac, ri_) => {
+    const ang = delta * frac;
+    const n   = ringCounts[ri_];
+    const op  = 0.7 - frac * 0.3;
+    for (let i = 0; i < n; i++) {
+      const d = coneDir(ang, (i/n)*Math.PI*2);
+      addLine(rayPts(d, -ext, h+ext), 0x44bbff, op);
+    }
+  });
+
+  // ── 5. Blocked rays — enter from below but hit the inner wall ────────────────
+  if (document.getElementById('showBlocked').checked) {
+    const blockedFracs = [1.5, 2.2];
+    blockedFracs.forEach(frac => {
+      const ang  = delta * frac;
+      const nB   = 8;
+      for (let i = 0; i < nB; i++) {
+        const d = coneDir(ang, (i/nB)*Math.PI*2 + Math.PI/nB);
+        if (d.y < 1e-6) continue;
+        const cosPhi = d.dot(axisDir);
+        const sinPhi = Math.sqrt(Math.max(0, 1 - cosPhi*cosPhi));
+        if (sinPhi < 1e-8) continue;
+        const yHit = ri * d.y / sinPhi;
+        if (yHit <= 0) continue;
+        const yStart = -ext;
+        const start  = new THREE.Vector3(d.x*yStart/d.y, yStart, d.z*yStart/d.y);
+        const end    = yHit <= h
+          ? new THREE.Vector3(d.x*yHit/d.y, yHit, d.z*yHit/d.y)
+          : new THREE.Vector3(d.x*h/d.y, h, d.z*h/d.y);
+        const g = new THREE.BufferGeometry().setFromPoints([start, end]);
+        const m = new THREE.LineBasicMaterial({ color:0xff4433, transparent:true, opacity:0.55, depthWrite:false });
+        lightGroup.add(new THREE.Line(g, m));
+        if (yHit <= h) {
+          const dot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.015, 6, 6),
+            new THREE.MeshBasicMaterial({ color:0xff4433 })
+          );
+          dot.position.copy(end);
+          lightGroup.add(dot);
+        }
+      }
+    });
+  }
+
+  // ── 6. Volumetric display ─────────────────────────────────────────────────────
+  if (document.getElementById('showVolume').checked) {
+    const pCount = parseInt(document.getElementById('pCountSlider').value);
+    const pSize  = parseFloat(document.getElementById('pSizeSlider').value);
+
+    // — 6a. Layered open cones (additive blending) —
+    // Inner to outer: bright white-blue → deep blue, creates a soft glow
+    const nLayers = 7;
+    for (let li = 0; li < nLayers; li++) {
+      const frac    = li / (nLayers - 1);          // 0 = innermost, 1 = outermost
+      const layerR  = rCone * (0.04 + frac * 0.96);
+      const bright  = 1 - frac * 0.7;
+      const color   = new THREE.Color().setHSL(0.56 - frac*0.04, 0.9, bright * 0.55 + 0.1);
+      const opacity = (1 - frac) * 0.28 + 0.02;
+
+      const cg = new THREE.ConeGeometry(layerR, L * 1.05, 64, 1, true);
+      const cm = new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const lm = new THREE.Mesh(cg, cm);
+      lm.position.copy(axisDir.clone().multiplyScalar(L * 1.05 / 2));
+      lm.setRotationFromQuaternion(qCone);
+      lightGroup.add(lm);
+    }
+
+    // — 6b. Particle cloud scattered within the cone volume —
+    // Points sampled in cone-local coordinates, then converted to world space.
+    // Density biased toward the axis (sqrt for uniform disc → skip sqrt for center bias).
+    const px_arr = new Float32Array(pCount * 3);
+    const col_arr = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      // Random position along the axis parameter t ∈ [0, L]
+      const t_p   = Math.random() * L;
+      const maxRt = t_p * Math.tan(delta);          // cone radius at t_p
+      // Bias toward axis: use raw random (not sqrt) for center-weighted density
+      const r_p   = Math.random() * maxRt;
+      const phi_p = Math.random() * Math.PI * 2;
+      // Point in 3D (local to lightGroup)
+      const nx = Math.cos(phi_p)*cp1.x + Math.sin(phi_p)*cp2.x;
+      const ny = Math.cos(phi_p)*cp1.y + Math.sin(phi_p)*cp2.y;
+      const nz = Math.cos(phi_p)*cp1.z + Math.sin(phi_p)*cp2.z;
+      px_arr[i*3]   = t_p*axisDir.x + r_p*nx;
+      px_arr[i*3+1] = t_p*axisDir.y + r_p*ny;
+      px_arr[i*3+2] = t_p*axisDir.z + r_p*nz;
+      // Color: brighter near axis, fading to deep blue at edge
+      const axisFrac = maxRt > 1e-6 ? r_p / maxRt : 0;
+      const c = new THREE.Color().setHSL(0.55, 0.85, 0.65 - axisFrac * 0.35);
+      col_arr[i*3] = c.r; col_arr[i*3+1] = c.g; col_arr[i*3+2] = c.b;
+    }
+    const ptGeom = new THREE.BufferGeometry();
+    ptGeom.setAttribute('position', new THREE.Float32BufferAttribute(px_arr, 3));
+    ptGeom.setAttribute('color',    new THREE.Float32BufferAttribute(col_arr, 3));
+    const ptMat = new THREE.PointsMaterial({
+      size: pSize, vertexColors: true,
+      transparent: true, opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false, sizeAttenuation: true,
+    });
+    lightGroup.add(new THREE.Points(ptGeom, ptMat));
+  }
+
+  // ── 7. Cone boundary lines (spokes from tip to rim) ─────────────────────────
+  for (let i = 0; i < 16; i++) {
+    const d    = coneDir(delta, (i/16)*Math.PI*2);
+    if (d.y < 1e-6) continue;
+    const tip  = new THREE.Vector3(0, 0, 0);
+    const rim  = new THREE.Vector3(d.x*h/d.y, h, d.z*h/d.y);
+    addLine([tip, rim], 0x2288cc, 0.35);
+  }
+}
+
+// ─── Build the array ──────────────────────────────────────────────────────────
+function build() {
+  while (arrGroup.children.length)  arrGroup.remove(arrGroup.children[0]);
+  while (axGroup.children.length)   axGroup.remove(axGroup.children[0]);
+
+  const { r, h, theta, count, pack } = P;
+  const axisDir = axisFromTheta(theta);
+
+  // Minimum XZ spacing between cylinder base centres for no overlap:
+  //   axis-to-axis distance = XZ_euclidean * √(2/3)
+  //   need axis-to-axis ≥ 2r  →  XZ_euclidean ≥ r√6
+  const minSpacing = r * Math.sqrt(6);
+  const spacing    = minSpacing * 1.04; // 4 % gap so cylinders are clearly separate
+  const hexRow     = spacing * Math.sqrt(3) / 2;
+
+  // Shared geometry & materials (rebuilt when r/h/theta change)
+  const wallT   = Math.min(P.t, r * 0.99);  // clamp so inner radius stays positive
+  const geom    = makeObliqueCylinderGeom(r, h, axisDir, wallT, 40);
+  const showWire = document.getElementById('showWire').checked;
+
+  const cylMat = new THREE.MeshPhongMaterial({
+    color:     0x111122,
+    emissive:  0x060616,
+    specular:  0x2244aa,
+    shininess: 100,
+    transparent: showWire,
+    opacity:   showWire ? 0.15 : 1.0,
+    side:      THREE.DoubleSide,
+  });
+  const wireMat = new THREE.MeshBasicMaterial({
+    color:       0x4466cc,
+    wireframe:   true,
+    transparent: true,
+    opacity:     0.55,
+  });
+
+  // Generate grid positions
+  const pts = [];
+  if (pack === 'hex') {
+    const ox = -(count - 1) * spacing / 2;
+    const oz = -(count - 1) * hexRow   / 2;
+    for (let row = 0; row < count; row++)
+      for (let col = 0; col < count; col++)
+        pts.push([ox + col*spacing + (row%2)*spacing/2,  oz + row*hexRow]);
+  } else {
+    const off = -(count - 1) * spacing / 2;
+    for (let i = 0; i < count; i++)
+      for (let j = 0; j < count; j++)
+        pts.push([off + j*spacing,  off + i*spacing]);
+  }
+
+  // Find the grid point closest to origin → that becomes the "center" cylinder
+  centerPos = pts.reduce((best, p) =>
+    p[0]**2 + p[1]**2 < best[0]**2 + best[1]**2 ? p : best, pts[0]);
+
+  // Highlighted material for the center cylinder
+  const centerMat = new THREE.MeshPhongMaterial({
+    color: 0x1a3a66, emissive: 0x0a1a44,
+    specular: 0x6699ff, shininess: 140,
+    transparent: showWire, opacity: showWire ? 0.20 : 1.0,
+    side: THREE.DoubleSide,
+  });
+
+  // Place cylinders (mesh sits with bottom cap at y=0)
+  pts.forEach(([px, pz]) => {
+    const isCenter = (px === centerPos[0] && pz === centerPos[1]);
+    const mesh = new THREE.Mesh(geom, isCenter ? centerMat : cylMat);
+    mesh.position.set(px, 0, pz);
+    mesh.castShadow = true;
+    arrGroup.add(mesh);
+
+    if (showWire) {
+      const wm = new THREE.Mesh(geom, wireMat);
+      wm.position.set(px, 0, pz);
+      arrGroup.add(wm);
+    }
+  });
+
+  // ── Base plate (MMAP representation) ────────────────────────────────────────
+  if (document.getElementById('showBase').checked) {
+    const W = (count + 1.2) * spacing;
+    const D = (count + 0.6) * (pack === 'hex' ? hexRow : spacing);
+
+    const plateMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(W, 0.055, D),
+      new THREE.MeshPhongMaterial({ color:0x1a2855, emissive:0x080d20, transparent:true, opacity:0.78 })
+    );
+    plateMesh.position.set(0, -0.0275, 0);
+    plateMesh.receiveShadow = true;
+    arrGroup.add(plateMesh);
+
+    // MMAP micro-mirror grid lines (pitch 0.05 cm = 0.5 mm)
+    const lineMat = new THREE.LineBasicMaterial({ color:0x3355aa, transparent:true, opacity:0.35 });
+    const step = 0.05, hw = W/2, hd = D/2;
+    for (let x = -hw; x <= hw; x += step) {
+      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,0.028,-hd), new THREE.Vector3(x,0.028,hd)]);
+      arrGroup.add(new THREE.Line(g, lineMat));
+    }
+    for (let z = -hd; z <= hd; z += step) {
+      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-hw,0.028,z), new THREE.Vector3(hw,0.028,z)]);
+      arrGroup.add(new THREE.Line(g, lineMat));
+    }
+  }
+
+  // ── Axis arrow ────────────────────────────────────────────────────────────────
+  if (document.getElementById('showAxis').checked) {
+    const arrow = new THREE.ArrowHelper(axisDir, new THREE.Vector3(0, 0, 0), 2.2, 0xff5522, 0.30, 0.14);
+    axGroup.add(arrow);
+    // dim back arrow
+    const neg = axisDir.clone().negate();
+    const a2  = new THREE.ArrowHelper(neg, new THREE.Vector3(0, 0, 0), 0.7, 0x884422, 0.12, 0.06);
+    axGroup.add(a2);
+  }
+
+  // Update sidebar
+  const alpha = alphaDeg(theta);
+  document.getElementById('aVal').textContent = alpha.toFixed(1) + '°';
+  document.getElementById('aBar').style.width = (alpha / 90 * 100) + '%';
+
+  buildLightViz();
+}
+
+// ─── UI ───────────────────────────────────────────────────────────────────────
+function bindSlider(sliderId, valId, prop, fmt) {
+  const sl = document.getElementById(sliderId);
+  const vl = document.getElementById(valId);
+  sl.addEventListener('input', () => {
+    P[prop] = parseFloat(sl.value);
+    if (vl) vl.textContent = fmt(P[prop]);
+    build();
+  });
+}
+bindSlider('rSlider',     'rVal',     'r',     v => v.toFixed(2)+' cm');
+bindSlider('tWallSlider', 'tWallVal', 't',     v => v.toFixed(2)+' cm');
+bindSlider('hSlider',     'hVal',     'h',     v => v.toFixed(2)+' cm');
+bindSlider('tSlider',     'tVal',     'theta', v => v.toFixed(0)+'°');
+bindSlider('cntSlider',   'cntVal',   'count', v => `${v} × ${v}`);
+
+document.getElementById('packMode').addEventListener('change', e => { P.pack = e.target.value; build(); });
+['showBase','showAxis','showWire'].forEach(id => document.getElementById(id).addEventListener('change', build));
+document.getElementById('showLight').addEventListener('change', buildLightViz);
+document.getElementById('showBlocked').addEventListener('change', buildLightViz);
+document.getElementById('showVolume').addEventListener('change', () => {
+  document.getElementById('volumeOpts').style.display =
+    document.getElementById('showVolume').checked ? 'block' : 'none';
+  buildLightViz();
+});
+document.getElementById('pCountSlider').addEventListener('input', () => {
+  document.getElementById('pCountVal').textContent = document.getElementById('pCountSlider').value;
+  buildLightViz();
+});
+document.getElementById('pSizeSlider').addEventListener('input', () => {
+  document.getElementById('pSizeVal').textContent = parseFloat(document.getElementById('pSizeSlider').value).toFixed(3);
+  buildLightViz();
+});
+
+// ─── View snap ────────────────────────────────────────────────────────────────
+const VIEWS = {
+  iso:   { p:[5,6,8],       t:[0,0.5,0] },
+  top:   { p:[0,14,0],      t:[0,0,0] },
+  front: { p:[0,3,12],      t:[0,1,0] },
+  side:  { p:[12,3,0],      t:[0,1,0] },
+  diag:  { p:[7,9,7],       t:[0,0.6,0] },
+  axis:  { p:[-5,-6,-5],    t:[0,0,0] }, // look along axis
+};
+
+document.querySelectorAll('.vbtn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const v = VIEWS[btn.dataset.v]; if (!v) return;
+    const t0 = performance.now(), dur = 650;
+    const sp = camera.position.clone(), st = controls.target.clone();
+    const ep = new THREE.Vector3(...v.p), et = new THREE.Vector3(...v.t);
+    (function step() {
+      const p = Math.min((performance.now()-t0)/dur, 1);
+      const e = p<0.5 ? 2*p*p : -1+(4-2*p)*p;
+      camera.position.lerpVectors(sp, ep, e);
+      controls.target.lerpVectors(st, et, e);
+      controls.update();
+      if (p < 1) requestAnimationFrame(step);
+    })();
+  });
+});
+
+// ─── Render loop ──────────────────────────────────────────────────────────────
+build();
+
+(function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+})();
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
