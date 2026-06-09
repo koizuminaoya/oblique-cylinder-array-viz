@@ -28,6 +28,12 @@ canvas { display:block; }
 .param .val { color:#fff; font-weight:bold; }
 .param input[type="range"] { width:100%; accent-color:#6688cc; cursor:pointer; }
 
+input[type="color"] {
+  width:36px; height:22px; padding:1px 2px;
+  border:1px solid #446; border-radius:4px;
+  background:#1a2244; cursor:pointer; vertical-align:middle;
+}
+
 .sep { border:none; border-top:1px solid #223; margin:12px 0; }
 
 .toggle-row { display:flex; align-items:center; gap:8px; margin-bottom:7px; cursor:pointer; }
@@ -94,6 +100,19 @@ canvas { display:block; }
   <div class="param">
     <div class="row"><span>配列サイズ</span><span class="val" id="cntVal">8 × 8</span></div>
     <input type="range" id="cntSlider" min="2" max="14" step="1" value="8">
+  </div>
+  <hr class="sep">
+
+  <div style="margin-bottom:8px;color:#889;font-size:11px">筒の色</div>
+  <div class="param">
+    <div class="row"><span>筒の色</span><input type="color" id="cylColor" value="#111122"></div>
+  </div>
+  <div class="param">
+    <div class="row"><span>中心筒の色</span><input type="color" id="centerColor" value="#1a3a66"></div>
+  </div>
+  <div class="param">
+    <div class="row"><span>光沢</span><span class="val" id="shineVal">100</span></div>
+    <input type="range" id="shineSlider" min="0" max="300" step="5" value="100">
   </div>
   <hr class="sep">
 
@@ -232,7 +251,8 @@ const axGroup    = new THREE.Group(); scene.add(axGroup);
 const lightGroup = new THREE.Group(); scene.add(lightGroup);
 
 // ─── State ────────────────────────────────────────────────────────────────────
-const P = { r: 0.20, t: 0.12, h: 0.84, theta: 45, count: 8, pack: 'hex' };
+const P   = { r: 0.20, t: 0.12, h: 0.84, theta: 45, count: 8, pack: 'hex' };
+const CLR = { cyl: '#111122', center: '#1a3a66', shine: 100 };
 
 // Position of the closest grid cylinder to the origin (updated each build)
 let centerPos = [0, 0];
@@ -659,11 +679,13 @@ function build() {
   const geom    = makeObliqueCylinderGeom(r, h, axisDir, wallT, 40);
   const showWire = document.getElementById('showWire').checked;
 
+  const cylColor    = new THREE.Color(CLR.cyl);
+  const centerColor = new THREE.Color(CLR.center);
   const cylMat = new THREE.MeshPhongMaterial({
-    color:     0x111122,
-    emissive:  0x060616,
+    color:     cylColor,
+    emissive:  cylColor.clone().multiplyScalar(0.4),
     specular:  0x2244aa,
-    shininess: 100,
+    shininess: CLR.shine,
     transparent: showWire,
     opacity:   showWire ? 0.15 : 1.0,
     side:      THREE.DoubleSide,
@@ -688,8 +710,10 @@ function build() {
 
   // Highlighted material for the center cylinder
   const centerMat = new THREE.MeshPhongMaterial({
-    color: 0x1a3a66, emissive: 0x0a1a44,
-    specular: 0x6699ff, shininess: 140,
+    color:     centerColor,
+    emissive:  centerColor.clone().multiplyScalar(0.4),
+    specular:  0x6699ff,
+    shininess: Math.min(300, CLR.shine + 40),
     transparent: showWire, opacity: showWire ? 0.20 : 1.0,
     side: THREE.DoubleSide,
   });
@@ -743,6 +767,14 @@ bindSlider('tWallSlider', 'tWallVal', 't',     v => v.toFixed(2)+' cm');
 bindSlider('hSlider',     'hVal',     'h',     v => v.toFixed(2)+' cm');
 bindSlider('tSlider',     'tVal',     'theta', v => v.toFixed(0)+'°');
 bindSlider('cntSlider',   'cntVal',   'count', v => `${v} × ${v}`);
+
+document.getElementById('cylColor').addEventListener('input', e => { CLR.cyl = e.target.value; build(); });
+document.getElementById('centerColor').addEventListener('input', e => { CLR.center = e.target.value; build(); });
+document.getElementById('shineSlider').addEventListener('input', e => {
+  CLR.shine = parseFloat(e.target.value);
+  document.getElementById('shineVal').textContent = CLR.shine;
+  build();
+});
 
 ['showAxis','showWire'].forEach(id => document.getElementById(id).addEventListener('change', build));
 document.getElementById('showLight').addEventListener('change', buildLightViz);
