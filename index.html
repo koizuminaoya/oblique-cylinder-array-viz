@@ -47,6 +47,14 @@ input[type="color"] {
 }
 .vbtn:hover { background:#243366; color:#fff; }
 
+.shape-btn {
+  flex:1; background:#1a2244; border:1px solid #446;
+  color:#aac; font-size:12px; padding:6px 4px; border-radius:5px;
+  cursor:pointer; text-align:center; transition:background .15s;
+}
+.shape-btn:hover { background:#243366; color:#fff; }
+.shape-btn.active { background:#2a3d7a; border-color:#6688cc; color:#fff; }
+
 #bottom {
   position:absolute; bottom:14px; left:50%;
   transform:translateX(-50%);
@@ -65,12 +73,20 @@ input[type="color"] {
 <body>
 
 <div id="hud">
-  <strong>斜円筒アレイ</strong><br>
+  <strong>斜筒アレイ</strong><br>
   空中像光学系の迷光除去素子
 </div>
 
 <div id="panel">
   <h3>▸ パラメータ</h3>
+
+  <div class="param" style="margin-bottom:13px">
+    <div class="row"><span>形状</span></div>
+    <div style="display:flex;gap:6px;margin-top:4px">
+      <button class="shape-btn active" data-shape="cylinder">円筒</button>
+      <button class="shape-btn" data-shape="hexagon">六角柱</button>
+    </div>
+  </div>
 
   <div class="param">
     <div class="row"><span>外径 r</span><span class="val" id="rVal">0.20 cm</span></div>
@@ -251,7 +267,7 @@ const axGroup    = new THREE.Group(); scene.add(axGroup);
 const lightGroup = new THREE.Group(); scene.add(lightGroup);
 
 // ─── State ────────────────────────────────────────────────────────────────────
-const P   = { r: 0.20, t: 0.12, h: 0.84, theta: 45, count: 8, pack: 'hex' };
+const P   = { r: 0.20, t: 0.12, h: 0.84, theta: 45, count: 8, pack: 'hex', shape: 'cylinder' };
 const CLR = { cyl: '#111122', center: '#1a3a66', shine: 100 };
 
 // Position of the closest grid cylinder to the origin (updated each build)
@@ -379,6 +395,146 @@ function makeObliqueCylinderGeom(r, h, axisDir, wallT = 0, seg = 40) {
       const cIdx = pos.length/3;
       pos.push(L*axisDir.x,h,L*axisDir.z); nor.push(0,1,0); uv.push(0.5,0.5);
       for (let i = 0; i < seg; i++) idx.push(cIdx, tStart+i*2, tStart+i*2+2);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geom.setAttribute('normal',   new THREE.Float32BufferAttribute(nor, 3));
+  geom.setAttribute('uv',       new THREE.Float32BufferAttribute(uv,  2));
+  geom.setIndex(idx);
+  geom.computeBoundingBox();
+  geom.computeBoundingSphere();
+  return geom;
+}
+
+// ─── Geometry: oblique hexagonal prism with HORIZONTAL end caps ───────────────
+//
+// Same concept as makeObliqueCylinderGeom but cross-section is a regular hexagon.
+// seg=6 gives the 6 side faces; each face is a flat quad (2 triangles).
+// wallT > 0 → hollow hex tube (inner hexagon scaled by (r-wallT)/r).
+//
+function makeObliqueHexPrismGeom(r, h, axisDir, wallT = 0) {
+  const ro = r;
+  const ri = Math.max(0, ro - wallT);
+  const hollow = ri > 1e-4;
+  const SEG = 6;
+
+  const t0 = Math.abs(axisDir.x) < 0.9
+    ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,1,0);
+  const p1 = new THREE.Vector3().crossVectors(axisDir, t0).normalize();
+  const p2 = new THREE.Vector3().crossVectors(axisDir, p1).normalize();
+
+  // Point on the hexagon surface at radius rad, corner index i (0..SEG),
+  // clamped to horizontal plane at height Y.
+  function hexPt(rad, i, Y) {
+    const a  = (i / SEG) * Math.PI * 2;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const t  = (Y - rad*ca*p1.y - rad*sa*p2.y) / axisDir.y;
+    return [
+      t*axisDir.x + rad*ca*p1.x + rad*sa*p2.x,
+      Y,
+      t*axisDir.z + rad*ca*p1.z + rad*sa*p2.z,
+    ];
+  }
+
+  const pos = [], nor = [], uv = [], idx = [];
+
+  // Outward face normal for hex face i (midpoint between corner i and i+1)
+  function faceNormal(rad, i, inward) {
+    const a  = ((i + 0.5) / SEG) * Math.PI * 2;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const nx = ca*p1.x + sa*p2.x;
+    const ny = ca*p1.y + sa*p2.y;
+    const nz = ca*p1.z + sa*p2.z;
+    const s  = inward ? -1 : 1;
+    return [s*nx, s*ny, s*nz];
+  }
+
+  // ── Outer side walls (6 flat quads) ─────────────────────────────────────────
+  for (let i = 0; i < SEG; i++) {
+    const n  = faceNormal(ro, i, false);
+    const b0 = hexPt(ro, i,   0), b1 = hexPt(ro, i+1, 0);
+    const t0_ = hexPt(ro, i,  h), t1 = hexPt(ro, i+1, h);
+    const base = pos.length / 3;
+    pos.push(...b0, ...b1, ...t0_, ...t1);
+    for (let k = 0; k < 4; k++) nor.push(...n);
+    uv.push(0,0, 1,0, 0,1, 1,1);
+    idx.push(base, base+2, base+1,  base+1, base+2, base+3);
+  }
+
+  // ── Inner side walls (hollow only, winding reversed) ────────────────────────
+  if (hollow) {
+    for (let i = 0; i < SEG; i++) {
+      const n  = faceNormal(ri, i, true);
+      const b0 = hexPt(ri, i,   0), b1 = hexPt(ri, i+1, 0);
+      const t0_ = hexPt(ri, i,  h), t1 = hexPt(ri, i+1, h);
+      const base = pos.length / 3;
+      pos.push(...b0, ...b1, ...t0_, ...t1);
+      for (let k = 0; k < 4; k++) nor.push(...n);
+      uv.push(0,0, 1,0, 0,1, 1,1);
+      idx.push(base, base+1, base+2,  base+1, base+3, base+2);
+    }
+  }
+
+  // ── Bottom cap (y=0, normal -Y) ─────────────────────────────────────────────
+  {
+    const bStart = pos.length / 3;
+    const outerPts = Array.from({length: SEG}, (_, i) => hexPt(ro, i, 0));
+    const innerPts = hollow
+      ? Array.from({length: SEG}, (_, i) => hexPt(ri, i, 0))
+      : null;
+    if (hollow) {
+      for (let i = 0; i < SEG; i++) {
+        const o0 = outerPts[i], o1 = outerPts[(i+1)%SEG];
+        const in0 = innerPts[i], in1 = innerPts[(i+1)%SEG];
+        const base = pos.length / 3;
+        pos.push(...o0, ...o1, ...in0, ...in1);
+        for (let k = 0; k < 4; k++) nor.push(0,-1,0);
+        uv.push(0,0,1,0,0,1,1,1);
+        idx.push(base, base+1, base+2,  base+1, base+3, base+2);
+      }
+    } else {
+      // solid: fan from centre
+      const cIdx = pos.length / 3;
+      pos.push(0, 0, 0); nor.push(0,-1,0); uv.push(0.5,0.5);
+      for (let i = 0; i < SEG; i++) {
+        const vBase = pos.length / 3;
+        pos.push(...outerPts[i], ...outerPts[(i+1)%SEG]);
+        nor.push(0,-1,0, 0,-1,0);
+        uv.push(0,0, 1,0);
+        idx.push(cIdx, vBase+1, vBase);
+      }
+    }
+  }
+
+  // ── Top cap (y=h, normal +Y) ─────────────────────────────────────────────────
+  {
+    const L = h / axisDir.y;
+    const outerPts = Array.from({length: SEG}, (_, i) => hexPt(ro, i, h));
+    const innerPts = hollow
+      ? Array.from({length: SEG}, (_, i) => hexPt(ri, i, h))
+      : null;
+    if (hollow) {
+      for (let i = 0; i < SEG; i++) {
+        const o0 = outerPts[i], o1 = outerPts[(i+1)%SEG];
+        const in0 = innerPts[i], in1 = innerPts[(i+1)%SEG];
+        const base = pos.length / 3;
+        pos.push(...o0, ...o1, ...in0, ...in1);
+        for (let k = 0; k < 4; k++) nor.push(0,1,0);
+        uv.push(0,0,1,0,0,1,1,1);
+        idx.push(base, base+2, base+1,  base+1, base+2, base+3);
+      }
+    } else {
+      const cIdx = pos.length / 3;
+      pos.push(L*axisDir.x, h, L*axisDir.z); nor.push(0,1,0); uv.push(0.5,0.5);
+      for (let i = 0; i < SEG; i++) {
+        const vBase = pos.length / 3;
+        pos.push(...outerPts[i], ...outerPts[(i+1)%SEG]);
+        nor.push(0,1,0, 0,1,0);
+        uv.push(0,0, 1,0);
+        idx.push(cIdx, vBase, vBase+1);
+      }
     }
   }
 
@@ -674,9 +830,11 @@ function build() {
   const sinA   = Math.sqrt(1 - axisDir.y * axisDir.y); // |horizontal part| of axisDir
   const spacing = (2 * r / Math.sqrt(1 - sinA * sinA / 2)) * 1.008; // 0.8% visual gap
 
-  // Shared geometry & materials (rebuilt when r/h/theta change)
-  const wallT   = Math.min(P.t, r * 0.99);  // clamp so inner radius stays positive
-  const geom    = makeObliqueCylinderGeom(r, h, axisDir, wallT, 40);
+  // Shared geometry & materials (rebuilt when r/h/theta/shape change)
+  const wallT = Math.min(P.t, r * 0.99);
+  const geom  = P.shape === 'hexagon'
+    ? makeObliqueHexPrismGeom(r, h, axisDir, wallT)
+    : makeObliqueCylinderGeom(r, h, axisDir, wallT, 40);
   const showWire = document.getElementById('showWire').checked;
 
   const cylColor    = new THREE.Color(CLR.cyl);
@@ -774,6 +932,15 @@ document.getElementById('shineSlider').addEventListener('input', e => {
   CLR.shine = parseFloat(e.target.value);
   document.getElementById('shineVal').textContent = CLR.shine;
   build();
+});
+
+document.querySelectorAll('.shape-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    P.shape = btn.dataset.shape;
+    build();
+  });
 });
 
 ['showAxis','showWire'].forEach(id => document.getElementById(id).addEventListener('change', build));
