@@ -54,36 +54,46 @@ canvas { display:block; }
   color:#889; font-size:12px; line-height:1.9;
 }
 #infobox em { color:#aac; font-style:normal; }
+
+#langBtn {
+  position:absolute; top:16px; left:50%; transform:translateX(-50%);
+  background:#1a2244; border:1px solid #446; color:#aac;
+  font-size:12px; padding:5px 14px; border-radius:6px;
+  cursor:pointer; transition:background .15s; user-select:none;
+}
+#langBtn:hover { background:#243366; color:#fff; }
 </style>
 </head>
 <body>
 
 <div id="hud">
-  <strong>斜円筒アレイ</strong><br>
-  空中像光学系の迷光除去素子
+  <strong data-i18n="hudTitle">斜円筒アレイ</strong><br>
+  <span data-i18n="hudSub">空中像光学系の迷光除去素子</span>
 </div>
 
+<button id="langBtn">EN</button>
+
 <div id="panel">
-  <h3>▸ パラメータ</h3>
+  <h3 data-i18n="panelTitle">▸ パラメータ</h3>
 
   <div class="param">
-    <div class="row"><span>外径 r</span><span class="val" id="rVal">0.20 cm</span></div>
+    <div class="row"><span data-i18n="labelR">外径 r</span><span class="val" id="rVal">0.20 cm</span></div>
     <input type="range" id="rSlider" min="0.05" max="0.40" step="0.01" value="0.20">
   </div>
   <div class="param">
-    <div class="row"><span>壁厚 t</span><span class="val" id="tWallVal">0.12 cm</span></div>
+    <div class="row"><span data-i18n="labelT">壁厚 t</span><span class="val" id="tWallVal">0.12 cm</span></div>
     <input type="range" id="tWallSlider" min="0.01" max="0.20" step="0.01" value="0.12">
   </div>
   <div class="param">
-    <div class="row"><span>高さ h（板厚）</span><span class="val" id="hVal">0.84 cm</span></div>
+    <div class="row"><span data-i18n="labelH">高さ h（板厚）</span><span class="val" id="hVal">0.84 cm</span></div>
     <input type="range" id="hSlider" min="0.20" max="2.00" step="0.02" value="0.84">
   </div>
   <div class="param">
-    <div class="row"><span>見かけの傾き θ</span><span class="val" id="tVal">45°</span></div>
+    <div class="row"><span data-i18n="labelTheta">見かけの傾き θ</span><span class="val" id="tVal">45°</span></div>
     <input type="range" id="tSlider" min="0" max="75" step="1" value="45">
   </div>
   <div class="param">
-    <div class="row"><span>3D実傾き α</span><span class="val" id="aVal">54.7°</span></div>
+    <div class="row"><span data-i18n="labelAlpha">3D実傾き α</span><span class="val" id="aVal">54.7°</span></div>
     <div style="height:5px;background:#111130;border-radius:3px;overflow:hidden;margin-top:2px">
       <div id="aBar" style="height:100%;background:#6688cc;width:60%;transition:width .2s"></div>
     </div>
@@ -92,57 +102,57 @@ canvas { display:block; }
   <hr class="sep">
 
   <div class="param">
-    <div class="row"><span>配列サイズ</span><span class="val" id="cntVal">8 × 8</span></div>
+    <div class="row"><span data-i18n="labelCount">配列サイズ</span><span class="val" id="cntVal">8 × 8</span></div>
     <input type="range" id="cntSlider" min="2" max="14" step="1" value="8">
   </div>
   <hr class="sep">
 
-  <div class="toggle-row"><label><input type="checkbox" id="showAxis" checked> 円筒軸ベクトル</label></div>
-  <div class="toggle-row"><label><input type="checkbox" id="showWire"> ワイヤーフレーム</label></div>
-  <div class="toggle-row"><label><input type="checkbox" id="showLight"> 透過光線を表示</label></div>
-  <div class="toggle-row"><label><input type="checkbox" id="showBlocked" checked> 遮断光線（赤）を表示</label></div>
-  <div class="toggle-row"><label><input type="checkbox" id="showVolume"> 体積光を表示</label></div>
+  <div class="toggle-row"><label><input type="checkbox" id="showAxis" checked> <span data-i18n="chkAxis">円筒軸ベクトル</span></label></div>
+  <div class="toggle-row"><label><input type="checkbox" id="showWire"> <span data-i18n="chkWire">ワイヤーフレーム</span></label></div>
+  <div class="toggle-row"><label><input type="checkbox" id="showLight"> <span data-i18n="chkLight">透過光線を表示</span></label></div>
+  <div class="toggle-row"><label><input type="checkbox" id="showBlocked" checked> <span data-i18n="chkBlocked">遮断光線（赤）を表示</span></label></div>
+  <div class="toggle-row"><label><input type="checkbox" id="showVolume"> <span data-i18n="chkVolume">体積光を表示</span></label></div>
   <div id="volumeOpts" style="display:none;margin-left:18px;margin-top:4px">
     <div class="param">
-      <div class="row"><span style="font-size:11px">円錐の不透明度</span><span class="val" id="coneOpVal" style="font-size:11px">0.28</span></div>
+      <div class="row"><span style="font-size:11px" data-i18n="labelConeOp">円錐の不透明度</span><span class="val" id="coneOpVal" style="font-size:11px">0.28</span></div>
       <input type="range" id="coneOpSlider" min="0.05" max="0.70" step="0.01" value="0.28">
     </div>
   </div>
 
   <div id="angleBox" style="display:none;margin-top:10px;padding:10px;background:#0d1530;border:1px solid #335;border-radius:6px;font-size:12px;line-height:2;color:#889">
-    <div style="color:#88ccff;font-weight:bold;margin-bottom:4px">透過角度情報（中心円筒）</div>
-    <div>軸の傾き α: <em id="aInfoVal" style="color:#fff"></em></div>
-    <div>軸の仰角: <em id="elevVal" style="color:#fff"></em></div>
-    <div>錐半角 δ: <em id="deltaVal" style="color:#aaffcc"></em></div>
-    <div>透過範囲（垂直から）: <em id="rangeVal" style="color:#aaffcc"></em></div>
-    <div>透過範囲（仰角）: <em id="elevRangeVal" style="color:#aaffcc"></em></div>
+    <div style="color:#88ccff;font-weight:bold;margin-bottom:4px" data-i18n="angleBoxTitle">透過角度情報（中心円筒）</div>
+    <div><span data-i18n="labelAxisTilt">軸の傾き α:</span> <em id="aInfoVal" style="color:#fff"></em></div>
+    <div><span data-i18n="labelElev">軸の仰角:</span> <em id="elevVal" style="color:#fff"></em></div>
+    <div><span data-i18n="labelDelta">錐半角 δ:</span> <em id="deltaVal" style="color:#aaffcc"></em></div>
+    <div><span data-i18n="labelRange">透過範囲（垂直から）:</span> <em id="rangeVal" style="color:#aaffcc"></em></div>
+    <div><span data-i18n="labelElevRange">透過範囲（仰角）:</span> <em id="elevRangeVal" style="color:#aaffcc"></em></div>
     <div style="margin-top:6px;padding-top:6px;border-top:1px solid #335">
-      <span style="display:inline-block;width:10px;height:2px;background:#44bbff;margin-right:4px"></span>通過光
-      <span style="display:inline-block;width:10px;height:2px;background:#ff4433;margin-left:10px;margin-right:4px"></span>遮断光
+      <span style="display:inline-block;width:10px;height:2px;background:#44bbff;margin-right:4px"></span><span data-i18n="legendPass">通過光</span>
+      <span style="display:inline-block;width:10px;height:2px;background:#ff4433;margin-left:10px;margin-right:4px"></span><span data-i18n="legendBlock">遮断光</span>
     </div>
   </div>
 
   <hr class="sep">
 
-  <div style="margin-bottom:7px;color:#889;font-size:11px">視点スナップ</div>
+  <div style="margin-bottom:7px;color:#889;font-size:11px" data-i18n="viewSnap">視点スナップ</div>
   <div class="view-btns">
-    <div class="vbtn" data-v="iso">透視</div>
-    <div class="vbtn" data-v="top">真上</div>
-    <div class="vbtn" data-v="front">正面</div>
-    <div class="vbtn" data-v="side">側面</div>
-    <div class="vbtn" data-v="diag">斜め45°</div>
-    <div class="vbtn" data-v="axis">軸方向</div>
+    <div class="vbtn" data-v="iso" data-i18n="vIso">透視</div>
+    <div class="vbtn" data-v="top" data-i18n="vTop">真上</div>
+    <div class="vbtn" data-v="front" data-i18n="vFront">正面</div>
+    <div class="vbtn" data-v="side" data-i18n="vSide">側面</div>
+    <div class="vbtn" data-v="diag" data-i18n="vDiag">斜め45°</div>
+    <div class="vbtn" data-v="axis" data-i18n="vAxis">軸方向</div>
   </div>
 </div>
 
 <div id="infobox">
-  3D実傾き: α = arctan(√2·tan θ)<br>
-  θ=45° → α≈<em>54.7°</em>、軸方向 ≈ <em>(1,1,1)/√3</em><br>
-  傾き方向: MMAP の y=x 対角（マイクロミラー両層の中間）<br>
-  端面: アレイ面（水平面）で水平カット
+  <span data-i18n="infoLine1">3D実傾き: α = arctan(√2·tan θ)</span><br>
+  <span data-i18n-html="infoLine2">θ=45° → α≈<em>54.7°</em>、軸方向 ≈ <em>(1,1,1)/√3</em></span><br>
+  <span data-i18n="infoLine3">傾き方向: MMAP の y=x 対角（マイクロミラー両層の中間）</span><br>
+  <span data-i18n="infoLine4">端面: アレイ面（水平面）で水平カット</span>
 </div>
 
-<div id="bottom">ドラッグ: 回転 ｜ 右ドラッグ/2本指: パン ｜ スクロール: ズーム</div>
+<div id="bottom" data-i18n="bottom">ドラッグ: 回転 ｜ 右ドラッグ/2本指: パン ｜ スクロール: ズーム</div>
 
 <script type="importmap">
 {
@@ -156,6 +166,110 @@ canvas { display:block; }
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ─── i18n ─────────────────────────────────────────────────────────────────────
+const LANG = {
+  ja: {
+    title:          '斜円筒アレイ可視化',
+    hudTitle:       '斜円筒アレイ',
+    hudSub:         '空中像光学系の迷光除去素子',
+    panelTitle:     '▸ パラメータ',
+    labelR:         '外径 r',
+    labelT:         '壁厚 t',
+    labelH:         '高さ h（板厚）',
+    labelTheta:     '見かけの傾き θ',
+    labelAlpha:     '3D実傾き α',
+    labelCount:     '配列サイズ',
+    chkAxis:        '円筒軸ベクトル',
+    chkWire:        'ワイヤーフレーム',
+    chkLight:       '透過光線を表示',
+    chkBlocked:     '遮断光線（赤）を表示',
+    chkVolume:      '体積光を表示',
+    labelConeOp:    '円錐の不透明度',
+    angleBoxTitle:  '透過角度情報（中心円筒）',
+    labelAxisTilt:  '軸の傾き α:',
+    labelElev:      '軸の仰角:',
+    labelDelta:     '錐半角 δ:',
+    labelRange:     '透過範囲（垂直から）:',
+    labelElevRange: '透過範囲（仰角）:',
+    legendPass:     '通過光',
+    legendBlock:    '遮断光',
+    viewSnap:       '視点スナップ',
+    vIso:   '透視',
+    vTop:   '真上',
+    vFront: '正面',
+    vSide:  '側面',
+    vDiag:  '斜め45°',
+    vAxis:  '軸方向',
+    infoLine1: '3D実傾き: α = arctan(√2·tan θ)',
+    infoLine2: 'θ=45° → α≈<em>54.7°</em>、軸方向 ≈ <em>(1,1,1)/√3</em>',
+    infoLine3: '傾き方向: MMAP の y=x 対角（マイクロミラー両層の中間）',
+    infoLine4: '端面: アレイ面（水平面）で水平カット',
+    bottom:    'ドラッグ: 回転 ｜ 右ドラッグ/2本指: パン ｜ スクロール: ズーム',
+    langBtnLabel: 'EN',
+  },
+  en: {
+    title:          'Oblique Cylinder Array Viz',
+    hudTitle:       'Oblique Cylinder Array',
+    hudSub:         'Stray-light rejection element for aerial imaging optics',
+    panelTitle:     '▸ Parameters',
+    labelR:         'Outer radius r',
+    labelT:         'Wall thickness t',
+    labelH:         'Height h (plate thickness)',
+    labelTheta:     'Apparent tilt θ',
+    labelAlpha:     '3D true tilt α',
+    labelCount:     'Array size',
+    chkAxis:        'Cylinder axis vector',
+    chkWire:        'Wireframe',
+    chkLight:       'Show transmitted rays',
+    chkBlocked:     'Show blocked rays (red)',
+    chkVolume:      'Show volume cone',
+    labelConeOp:    'Cone opacity',
+    angleBoxTitle:  'Transmission angle info (center cylinder)',
+    labelAxisTilt:  'Axis tilt α:',
+    labelElev:      'Axis elevation:',
+    labelDelta:     'Cone half-angle δ:',
+    labelRange:     'Transmission range (from vertical):',
+    labelElevRange: 'Transmission range (elevation):',
+    legendPass:     'Transmitted',
+    legendBlock:    'Blocked',
+    viewSnap:       'View snap',
+    vIso:   'Isometric',
+    vTop:   'Top',
+    vFront: 'Front',
+    vSide:  'Side',
+    vDiag:  'Diagonal 45°',
+    vAxis:  'Along axis',
+    infoLine1: '3D true tilt: α = arctan(√2·tan θ)',
+    infoLine2: 'θ=45° → α≈<em>54.7°</em>, axis ≈ <em>(1,1,1)/√3</em>',
+    infoLine3: 'Tilt direction: y=x diagonal of MMAP (midplane between micromirror layers)',
+    infoLine4: 'End face: horizontal cut at array plane',
+    bottom:    'Drag: rotate | Right-drag/2-finger: pan | Scroll: zoom',
+    langBtnLabel: 'JA',
+  }
+};
+
+let currentLang = 'ja';
+
+function setLang(lang) {
+  currentLang = lang;
+  const t = LANG[lang];
+  document.documentElement.lang = lang;
+  document.title = t.title;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    if (t[key] !== undefined) el.textContent = t[key];
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => {
+    const key = el.dataset.i18nHtml;
+    if (t[key] !== undefined) el.innerHTML = t[key];
+  });
+  document.getElementById('langBtn').textContent = t.langBtnLabel;
+}
+
+document.getElementById('langBtn').addEventListener('click', () => {
+  setLang(currentLang === 'ja' ? 'en' : 'ja');
+});
 
 // ─── Scene ────────────────────────────────────────────────────────────────────
 const scene = new THREE.Scene();
