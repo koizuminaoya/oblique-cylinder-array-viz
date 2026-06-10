@@ -121,13 +121,13 @@ input[type="color"] {
 
   <div style="margin-bottom:8px;color:#889;font-size:11px">光源の色</div>
   <div class="param">
-    <div class="row"><span>環境光</span><input type="color" id="ambientColor" value="#334466"></div>
+    <div class="row"><span>環境光</span><input type="color" id="ambientColor" value="#442200"></div>
   </div>
   <div class="param">
-    <div class="row"><span>主光源（太陽）</span><input type="color" id="sunColor" value="#ffffff"></div>
+    <div class="row"><span>主光源（太陽）</span><input type="color" id="sunColor" value="#ffaa33"></div>
   </div>
   <div class="param">
-    <div class="row"><span>補助光</span><input type="color" id="fillColor" value="#5577aa"></div>
+    <div class="row"><span>補助光</span><input type="color" id="fillColor" value="#ff6611"></div>
   </div>
 
   <hr class="sep">
@@ -207,8 +207,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Scene ────────────────────────────────────────────────────────────────────
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x080818);
-scene.fog = new THREE.FogExp2(0x080818, 0.035);
+scene.background = new THREE.Color(0x180a02);
+scene.fog = new THREE.FogExp2(0x180a02, 0.035);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.01, 300);
 camera.position.set(5, 6, 8);
@@ -227,16 +227,16 @@ controls.target.set(0, 0.5, 0);
 controls.update();
 
 // ─── Lighting ─────────────────────────────────────────────────────────────────
-const ambient = new THREE.AmbientLight(0x334466, 2.5);
+const ambient = new THREE.AmbientLight(0x442200, 2.5);
 scene.add(ambient);
-const sun = new THREE.DirectionalLight(0xffffff, 3.0);
+const sun = new THREE.DirectionalLight(0xffaa33, 3.0);
 sun.position.set(6, 14, 8);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = sun.shadow.camera.bottom = -10;
 sun.shadow.camera.right = sun.shadow.camera.top = 10;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0x5577aa, 0.8);
+const fill = new THREE.DirectionalLight(0xff6611, 0.8);
 fill.position.set(-6, 4, -6);
 scene.add(fill);
 
